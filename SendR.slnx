@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SendR.Core/SendR.Core.csproj" />
+  <Project Path="SendR.Test/SendR.Test.csproj" />
+</Solution>
