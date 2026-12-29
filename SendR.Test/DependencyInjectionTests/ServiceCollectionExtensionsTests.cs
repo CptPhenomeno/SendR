@@ -106,6 +106,15 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddSendR_MultiInterfaceHandler_IsRegisteredOncePerInterface()
+    {
+        var services = CreateServices();
+
+        services.Where(d => d.ImplementationType == typeof(MultiHandler))
+            .Should().HaveCount(2);
+    }
+
+    [Fact]
     public void AddSendR_DoesNotRegisterConcreteHandlerTypes()
     {
         var services = CreateServices();
