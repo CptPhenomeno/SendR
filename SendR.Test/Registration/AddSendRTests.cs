@@ -111,7 +111,7 @@ public sealed class AddSendRTests
         var services = CreateServices();
 
         services.Where(d => d.ImplementationType == typeof(MultiHandler))
-            .Should().HaveCount(2);
+            .Should().HaveCount(4);
     }
 
     [Fact]

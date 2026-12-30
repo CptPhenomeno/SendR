@@ -1,4 +1,4 @@
 namespace SendR.Core.Abstractions;
 
-public interface ICommand;
-public interface ICommand<TResponse>;
+public interface ICommand : IRequest;
+public interface ICommand<TResponse> : IRequest<TResponse>;

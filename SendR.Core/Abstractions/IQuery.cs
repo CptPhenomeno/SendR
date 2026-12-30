@@ -1,3 +1,3 @@
 namespace SendR.Core.Abstractions;
 
-public interface IQuery<TResponse>;
+public interface IQuery<TResponse> : IRequest<TResponse>;
