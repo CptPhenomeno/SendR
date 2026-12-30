@@ -20,6 +20,9 @@ public static class Extensions
                 .AsImplementedInterfaces()
                 .WithScopedLifetime()
         );
+
+        services.AddScoped<Sender>();
+
         return services;
     }
 }
