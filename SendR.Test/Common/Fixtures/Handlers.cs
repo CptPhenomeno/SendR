@@ -17,14 +17,28 @@ public sealed class FakeCommandHandler : ICommandHandler<FakeCommand>
 
 public sealed class FakeCommandWithResponseHandler : ICommandHandler<FakeCommandWithResponse, Guid>
 {
+    public FakeCommandWithResponse? HandledCommand { get; private set; }
+    public CancellationToken ReceivedToken { get; private set; }
+
     public Task<Guid> Handle(FakeCommandWithResponse command, CancellationToken cancellationToken = default)
-        => Task.FromResult(command.Response);
+    {
+        HandledCommand = command;
+        ReceivedToken = cancellationToken;
+        return Task.FromResult(command.Response);
+    }
 }
 
 public sealed class FakeQueryHandler : IQueryHandler<FakeQuery, string>
 {
+    public FakeQuery? HandledQuery { get; private set; }
+    public CancellationToken ReceivedToken { get; private set; }
+
     public Task<string> Handle(FakeQuery query, CancellationToken cancellationToken = default)
-        => Task.FromResult("query-result");
+    {
+        HandledQuery = query;
+        ReceivedToken = cancellationToken;
+        return Task.FromResult("query-result");
+    }
 }
 
 public sealed class MultiHandler : ICommandHandler<MultiCommand>, IQueryHandler<MultiQuery, bool>

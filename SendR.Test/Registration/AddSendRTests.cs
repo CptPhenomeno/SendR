@@ -52,6 +52,17 @@ public sealed class AddSendRTests
     }
 
     [Fact]
+    public void AddSendR_RegistersSenderAsScoped()
+    {
+        var services = CreateServices();
+
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(Sender) &&
+            d.ImplementationType == typeof(Sender) &&
+            d.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    [Fact]
     public void AddSendR_RegistersCommandHandlerWithoutResponse()
     {
         var services = CreateServices();
