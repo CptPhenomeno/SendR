@@ -3,7 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SendR.Core;
 using SendR.Core.Abstractions;
-using SendR.Test.Registration.Fixtures;
+using SendR.Test.Common.Fixtures;
 
 namespace SendR.Test.Registration;
 
