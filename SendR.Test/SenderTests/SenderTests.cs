@@ -30,9 +30,9 @@ public sealed class SenderTests
         var sender = new Sender(scope.ServiceProvider);
         var command = new FakeCommand();
 
-        await sender.Send(command);
+        await sender.Send(command, CancellationToken.None);
 
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>()
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>()
             .Should().BeOfType<FakeCommandHandler>().Which;
         handler.HandledCommand.Should().BeSameAs(command);
         handler.ReceivedToken.Should().Be(CancellationToken.None);
@@ -50,7 +50,7 @@ public sealed class SenderTests
 
         await sender.Send(command, cts.Token);
 
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>()
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>()
             .Should().BeOfType<FakeCommandHandler>().Which;
         handler.ReceivedToken.Should().Be(cts.Token);
     }
@@ -66,11 +66,11 @@ public sealed class SenderTests
         var command = new FakeCommandWithResponse(expected);
         using var cts = new CancellationTokenSource();
 
-        var result = await sender.Send(command, cts.Token);
+        Guid result = await sender.Send<Guid>(command, cts.Token);
 
         result.Should().Be(expected);
         var handler = scope.ServiceProvider
-            .GetRequiredService<ICommandHandler<FakeCommandWithResponse, Guid>>()
+            .GetRequiredService<IRequestHandler<FakeCommandWithResponse, Guid>>()
             .Should().BeOfType<FakeCommandWithResponseHandler>().Which;
         handler.HandledCommand.Should().BeSameAs(command);
         handler.ReceivedToken.Should().Be(cts.Token);
@@ -86,11 +86,11 @@ public sealed class SenderTests
         var query = new FakeQuery();
         using var cts = new CancellationTokenSource();
 
-        var result = await sender.Send(query, cts.Token);
+        string result = await sender.Send<string>(query, cts.Token);
 
         result.Should().Be("query-result");
         var handler = scope.ServiceProvider
-            .GetRequiredService<IQueryHandler<FakeQuery, string>>()
+            .GetRequiredService<IRequestHandler<FakeQuery, string>>()
             .Should().BeOfType<FakeQueryHandler>().Which;
         handler.HandledQuery.Should().BeSameAs(query);
         handler.ReceivedToken.Should().Be(cts.Token);
@@ -114,7 +114,7 @@ public sealed class SenderTests
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider);
 
-        Func<Task> act = () => sender.Send(new FakeCommandWithResponse(Guid.NewGuid()));
+        Func<Task> act = () => sender.Send<Guid>(new FakeCommandWithResponse(Guid.NewGuid()));
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*{nameof(FakeCommandWithResponse)}*");
@@ -126,7 +126,7 @@ public sealed class SenderTests
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider);
 
-        Func<Task> act = () => sender.Send(new FakeQuery());
+        Func<Task> act = () => sender.Send<string>(new FakeQuery());
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"*{nameof(FakeQuery)}*");
@@ -145,10 +145,10 @@ public sealed class SenderTests
 
         sender1.Should().NotBeSameAs(sender2);
 
-        await sender1.Send(command);
+        await sender1.Send(command, CancellationToken.None);
 
-        var handler1 = scope1.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
-        var handler2 = scope2.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
+        var handler1 = scope1.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>();
+        var handler2 = scope2.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>();
         handler1.Should().BeOfType<FakeCommandHandler>().Which.HandledCommand.Should().BeSameAs(command);
         handler2.Should().BeOfType<FakeCommandHandler>().Which.HandledCommand.Should().BeNull();
     }

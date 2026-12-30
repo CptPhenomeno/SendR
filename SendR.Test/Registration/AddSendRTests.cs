@@ -22,13 +22,16 @@ public sealed class AddSendRTests
         => services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 
     [Fact]
-    public void AddSendR_EmptyAssemblies_RegistersNothing()
+    public void AddSendR_EmptyAssemblies_RegistersOnlySender()
     {
         var services = new ServiceCollection();
 
         services.AddSendR([]);
 
-        services.Should().BeEmpty();
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(Sender) &&
+            d.ImplementationType == typeof(Sender) &&
+            d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
