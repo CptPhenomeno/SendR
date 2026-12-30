@@ -1,13 +1,13 @@
 using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using SendR.Core;
 using SendR.Core.Abstractions;
-using SendR.Core.DependencyInjection;
-using SendR.Test.DependencyInjectionTests.Fixtures;
+using SendR.Test.Registration.Fixtures;
 
-namespace SendR.Test.DependencyInjectionTests;
+namespace SendR.Test.Registration;
 
-public sealed class ServiceCollectionExtensionsTests
+public sealed class AddSendRTests
 {
     private static readonly Assembly[] TestAssemblies = [typeof(FakeCommand).Assembly];
 
@@ -154,7 +154,7 @@ public sealed class ServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
 
-        services.AddSendR([typeof(SendR.Core.DependencyInjection.ServiceCollectionExtensions).Assembly]);
+        services.AddSendR([typeof(Core.Extensions).Assembly]);
 
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();

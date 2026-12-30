@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Scrutor;
 using SendR.Core.Abstractions;
 
-namespace SendR.Core.DependencyInjection;
+namespace SendR.Core;
 
-public static class ServiceCollectionExtensions
+public static class Extensions
 {
     public static IServiceCollection AddSendR(this IServiceCollection services, Assembly[] assemblies)
     {

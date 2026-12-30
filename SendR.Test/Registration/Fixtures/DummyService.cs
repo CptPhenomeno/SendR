@@ -1,6 +1,6 @@
 using SendR.Core.Abstractions;
 
-namespace SendR.Test.DependencyInjectionTests.Fixtures;
+namespace SendR.Test.Registration.Fixtures;
 
 public sealed class DummyService;
 
