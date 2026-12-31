@@ -2,12 +2,12 @@ using SendR.Core.Abstractions;
 
 namespace SendR.Test.Common.Fixtures;
 
-public sealed record FakeCommand : ICommand;
+public sealed record FakeRequest : IRequest;
 
-public sealed record FakeCommandWithResponse(Guid Response) : ICommand<Guid>;
+public sealed record FakeRequestWithResponse(Guid Response) : IRequest<Guid>;
 
-public sealed record FakeQuery : IQuery<string>;
+public sealed record FakeStringRequest : IRequest<string>;
 
-public sealed record MultiCommand : ICommand;
+public sealed record MultiRequest : IRequest;
 
-public sealed record MultiQuery : IQuery<bool>;
+public sealed record MultiRequestWithResponse : IRequest<bool>;

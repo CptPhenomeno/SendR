@@ -9,7 +9,7 @@ namespace SendR.Test.SenderTests;
 
 public sealed class SenderTests
 {
-    private static readonly Assembly[] TestAssemblies = [typeof(FakeCommand).Assembly];
+    private static readonly Assembly[] TestAssemblies = [typeof(FakeRequest).Assembly];
 
     private static ServiceCollection CreateServices()
     {
@@ -28,13 +28,13 @@ public sealed class SenderTests
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
         var sender = new Sender(scope.ServiceProvider);
-        var command = new FakeCommand();
+        var request = new FakeRequest();
 
-        await sender.Send(command, CancellationToken.None);
+        await sender.Send(request, CancellationToken.None);
 
-        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>()
-            .Should().BeOfType<FakeCommandHandler>().Which;
-        handler.HandledCommand.Should().BeSameAs(command);
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>()
+            .Should().BeOfType<FakeRequestHandler>().Which;
+        handler.HandledRequest.Should().BeSameAs(request);
         handler.ReceivedToken.Should().Be(CancellationToken.None);
     }
 
@@ -45,13 +45,13 @@ public sealed class SenderTests
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
         var sender = new Sender(scope.ServiceProvider);
-        var command = new FakeCommand();
+        var request = new FakeRequest();
         using var cts = new CancellationTokenSource();
 
-        await sender.Send(command, cts.Token);
+        await sender.Send(request, cts.Token);
 
-        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>()
-            .Should().BeOfType<FakeCommandHandler>().Which;
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>()
+            .Should().BeOfType<FakeRequestHandler>().Which;
         handler.ReceivedToken.Should().Be(cts.Token);
     }
 
@@ -63,36 +63,36 @@ public sealed class SenderTests
         using var scope = provider.CreateScope();
         var sender = new Sender(scope.ServiceProvider);
         var expected = Guid.NewGuid();
-        var command = new FakeCommandWithResponse(expected);
+        var request = new FakeRequestWithResponse(expected);
         using var cts = new CancellationTokenSource();
 
-        Guid result = await sender.Send<Guid>(command, cts.Token);
+        Guid result = await sender.Send<Guid>(request, cts.Token);
 
         result.Should().Be(expected);
         var handler = scope.ServiceProvider
-            .GetRequiredService<IRequestHandler<FakeCommandWithResponse, Guid>>()
-            .Should().BeOfType<FakeCommandWithResponseHandler>().Which;
-        handler.HandledCommand.Should().BeSameAs(command);
+            .GetRequiredService<IRequestHandler<FakeRequestWithResponse, Guid>>()
+            .Should().BeOfType<FakeRequestWithResponseHandler>().Which;
+        handler.HandledRequest.Should().BeSameAs(request);
         handler.ReceivedToken.Should().Be(cts.Token);
     }
 
     [Fact]
-    public async Task Send_Query_InvokesRegisteredHandlerAndReturnsResponse()
+    public async Task Send_StringRequest_InvokesRegisteredHandlerAndReturnsResponse()
     {
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
         var sender = new Sender(scope.ServiceProvider);
-        var query = new FakeQuery();
+        var request = new FakeStringRequest();
         using var cts = new CancellationTokenSource();
 
-        string result = await sender.Send<string>(query, cts.Token);
+        string result = await sender.Send<string>(request, cts.Token);
 
-        result.Should().Be("query-result");
+        result.Should().Be("request-result");
         var handler = scope.ServiceProvider
-            .GetRequiredService<IRequestHandler<FakeQuery, string>>()
-            .Should().BeOfType<FakeQueryHandler>().Which;
-        handler.HandledQuery.Should().BeSameAs(query);
+            .GetRequiredService<IRequestHandler<FakeStringRequest, string>>()
+            .Should().BeOfType<FakeStringRequestHandler>().Which;
+        handler.HandledRequest.Should().BeSameAs(request);
         handler.ReceivedToken.Should().Be(cts.Token);
     }
 
@@ -102,10 +102,10 @@ public sealed class SenderTests
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider);
 
-        Func<Task> act = () => sender.Send(new FakeCommand());
+        Func<Task> act = () => sender.Send(new FakeRequest());
 
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{nameof(FakeCommand)}*");
+            .WithMessage($"*{nameof(FakeRequest)}*");
     }
 
     [Fact]
@@ -114,22 +114,22 @@ public sealed class SenderTests
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider);
 
-        Func<Task> act = () => sender.Send<Guid>(new FakeCommandWithResponse(Guid.NewGuid()));
+        Func<Task> act = () => sender.Send<Guid>(new FakeRequestWithResponse(Guid.NewGuid()));
 
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{nameof(FakeCommandWithResponse)}*");
+            .WithMessage($"*{nameof(FakeRequestWithResponse)}*");
     }
 
     [Fact]
-    public async Task Send_Query_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_StringRequest_NoHandler_ThrowsInvalidOperationException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider);
 
-        Func<Task> act = () => sender.Send<string>(new FakeQuery());
+        Func<Task> act = () => sender.Send<string>(new FakeStringRequest());
 
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{nameof(FakeQuery)}*");
+            .WithMessage($"*{nameof(FakeStringRequest)}*");
     }
 
     [Fact]
@@ -141,15 +141,15 @@ public sealed class SenderTests
         using var scope2 = provider.CreateScope();
         var sender1 = scope1.ServiceProvider.GetRequiredService<Sender>();
         var sender2 = scope2.ServiceProvider.GetRequiredService<Sender>();
-        var command = new FakeCommand();
+        var request = new FakeRequest();
 
         sender1.Should().NotBeSameAs(sender2);
 
-        await sender1.Send(command, CancellationToken.None);
+        await sender1.Send(request, CancellationToken.None);
 
-        var handler1 = scope1.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>();
-        var handler2 = scope2.ServiceProvider.GetRequiredService<IRequestHandler<FakeCommand>>();
-        handler1.Should().BeOfType<FakeCommandHandler>().Which.HandledCommand.Should().BeSameAs(command);
-        handler2.Should().BeOfType<FakeCommandHandler>().Which.HandledCommand.Should().BeNull();
+        var handler1 = scope1.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
+        var handler2 = scope2.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
+        handler1.Should().BeOfType<FakeRequestHandler>().Which.HandledRequest.Should().BeSameAs(request);
+        handler2.Should().BeOfType<FakeRequestHandler>().Which.HandledRequest.Should().BeNull();
     }
 }
