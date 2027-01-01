@@ -5,7 +5,7 @@ using SendR.Core;
 using SendR.Core.Abstractions;
 using SendR.Test.Common.Fixtures;
 
-namespace SendR.Test.SenderTests;
+namespace SendR.Test.Tests;
 
 public sealed class SenderTests
 {
