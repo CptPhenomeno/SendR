@@ -1,26 +1,29 @@
 # SendR
 
-A small request/handler dispatcher for .NET built on top of
+A request/handler dispatcher for .NET built on
 `Microsoft.Extensions.DependencyInjection`.
 
-SendR uses a single request abstraction for both requests with and without a
-response:
+SendR maps each request type to its handler and invokes it for you. Requests
+and handlers are ordinary classes; there are no controllers or mediator
+interfaces to inherit beyond the `IRequest` and `IRequestHandler` markers.
 
-- `IRequest` / `IRequest<TResponse>`
-- `IRequestHandler<TRequest>` / `IRequestHandler<TRequest, TResponse>`
+- `IRequest` / `IRequestHandler<TRequest>` for requests without a response
+- `IRequest<TResponse>` / `IRequestHandler<TRequest, TResponse>` for requests
+  that return a value
 
 ## Requirements
 
 - .NET 11
 
-## Getting started
+## Defining requests and handlers
 
-### Define a request and its handler
-
-Requests with a response implement `IRequest<TResponse>`:
+A request carries the input; its handler performs the work. Requests with a
+response implement `IRequest<TResponse>`:
 
 ```csharp
 using SendR.Core.Abstractions;
+
+public sealed record User(Guid Id);
 
 public sealed record GetUser(Guid Id) : IRequest<User>;
 
@@ -31,7 +34,8 @@ public sealed class GetUserHandler : IRequestHandler<GetUser, User>
 }
 ```
 
-Requests without a response implement `IRequest`:
+Requests without a response implement `IRequest` and their handlers return a
+plain `Task`:
 
 ```csharp
 public sealed record Ping : IRequest;
@@ -43,11 +47,15 @@ public sealed class PingHandler : IRequestHandler<Ping>
 }
 ```
 
-### Register handlers
+The `CancellationToken` passed to `Sender.Send` is forwarded to `Handle`, so
+handlers should pass it to any async work they start.
 
-Call `AddSendR` with the assemblies containing your handlers. Handlers are
-discovered and registered as scoped services; `Sender` is registered as scoped
-as well.
+## Registering handlers
+
+`AddSendR` scans the assemblies you provide, registers every concrete class
+implementing `IRequestHandler<TRequest>` or
+`IRequestHandler<TRequest, TResponse>` against its implemented interfaces, and
+registers `Sender` as scoped. Pass every assembly that contains handlers:
 
 ```csharp
 using SendR.Core;
@@ -55,9 +63,14 @@ using SendR.Core;
 builder.Services.AddSendR([typeof(GetUser).Assembly]);
 ```
 
-### Send requests
+A handler is resolved only when a request is sent. If the assembly containing
+its handler was not passed to `AddSendR`, `Send` throws
+`NoHandlerRegisteredException` at that point.
 
-Inject `Sender` through the constructor and call `Send`:
+## Sending requests
+
+Resolve `Sender` from dependency injection and call the overload matching the
+request:
 
 ```csharp
 using SendR.Core;
@@ -73,23 +86,59 @@ public sealed class UserService(Sender sender)
 }
 ```
 
-`Sender` is registered as scoped, so inject it into scoped or transient
-services. Avoid injecting it directly into a singleton; resolve it from a scope
-instead.
+For requests with a response, the compiler normally infers `TResponse` from
+the request type, so this is enough:
 
-For requests with a response, specify the response type explicitly:
+```csharp
+User user = await sender.Send(new GetUser(userId), cancellationToken);
+```
+
+You can still pass the response type explicitly when inference is ambiguous —
+for example when a request implements more than one `IRequest<TResponse>`:
 
 ```csharp
 User user = await sender.Send<User>(new GetUser(userId), cancellationToken);
 ```
 
-If no handler is registered for a request, `Send` throws an
-`NoHandlerRegisteredException` whose message includes the request type.
+At runtime, `Send` uses `request.GetType()` to pick the exact request type,
+then resolves the matching `IRequestHandler<TRequest, TResponse>`. This is what
+lets one `Sender` route different request records to different handlers.
+
+## Lifetimes and scopes
+
+Handlers and `Sender` are registered as scoped services. `Sender` keeps the
+service provider of the scope it was created in and uses it to resolve
+handlers, so resolve `Sender` from the same scope that should own the handler
+instance:
+
+- inject `Sender` into scoped or transient services;
+- do not store `Sender` in a singleton or resolve it from the root provider;
+- in background work, create a scope and resolve `Sender` from it:
+
+```csharp
+public sealed class UserSync(IServiceScopeFactory scopeFactory)
+{
+    public async Task RunAsync(CancellationToken cancellationToken = default)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<Sender>();
+        await sender.Send(new Ping(), cancellationToken);
+    }
+}
+```
+
+## Errors
+
+- A missing handler throws `NoHandlerRegisteredException` (defined in
+  `SendR.Core.Exceptions`, derived from `InvalidOperationException`); its
+  message contains the request type.
+- Passing `null` to `Send` throws `ArgumentNullException`.
 
 ## Project structure
 
-- `SendR.Core` – abstractions, `Sender`, and DI registration (`AddSendR`)
-- `SendR.Test` – unit and integration tests
+- `SendR.Core` — request/handler abstractions, `Sender`, exceptions, and DI
+  registration (`AddSendR`)
+- `SendR.Test` — unit and integration tests
 
 ## Build and test
 
@@ -100,4 +149,4 @@ dotnet test SendR.Test/SendR.Test.csproj
 
 ## License
 
-MIT – see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
