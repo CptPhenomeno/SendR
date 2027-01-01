@@ -13,9 +13,9 @@ public delegate Task<TResponse> RequestHandlerInvoker<TResponse>(
 
 public sealed class Dispatcher
 {
-    private readonly ConcurrentDictionary<(Type, Type), Delegate> _cache = [];
+    private readonly ConcurrentDictionary<(Type, Type), Lazy<Delegate>> _cache = [];
 
-    private readonly MethodInfo CreateRequestHandlerInvokerStub =
+    private readonly MethodInfo CreateRequestHandlerInvokerMethodInfo =
         typeof(Dispatcher).GetMethod(
             nameof(CreateRequestHandlerInvoker),
             BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -24,14 +24,14 @@ public sealed class Dispatcher
     {
         var responseType = typeof(TResponse);
         var types = (requestType, responseType);
-        if (!_cache.TryGetValue(types, out var invoker))
+        var invoker = _cache.GetOrAdd(types, _ => new Lazy<Delegate>(() =>
         {
-            var invokerCreator = CreateRequestHandlerInvokerStub.MakeGenericMethod(requestType, responseType);
-            invoker = (Delegate)invokerCreator.Invoke(null, null)!;
-            _cache.TryAdd(types, invoker);
-        }
+            var invokerCreator = CreateRequestHandlerInvokerMethodInfo
+                .MakeGenericMethod(requestType, responseType);
+            return (Delegate)invokerCreator.Invoke(null, null)!;
+        }));
 
-        return (RequestHandlerInvoker<TResponse>)invoker;
+        return (RequestHandlerInvoker<TResponse>)invoker.Value;
     }
 
     private static RequestHandlerInvoker<TResponse> CreateRequestHandlerInvoker<TRequest, TResponse>() where TRequest : IRequest<TResponse>

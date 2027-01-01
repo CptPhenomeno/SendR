@@ -154,4 +154,26 @@ public sealed class DispatcherTests
         await act.Should().ThrowAsync<NoHandlerRegisteredException>()
             .WithMessage($"*{nameof(FakeRequestWithResponse)}*");
     }
+
+    [Fact]
+    public async Task GetInvoker_ConcurrentCallsForSamePair_ReturnSameCachedInvoker()
+    {
+        var dispatcher = new Dispatcher();
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = Enumerable.Range(0, 32)
+            .Select(async _ =>
+            {
+                await gate.Task;
+                return dispatcher.GetInvoker<Guid>(typeof(FakeRequestWithResponse));
+            })
+            .ToArray();
+
+        gate.SetResult(true);
+        var invokers = await Task.WhenAll(tasks);
+
+        foreach (var invoker in invokers)
+        {
+            invoker.Should().BeSameAs(invokers[0]);
+        }
+    }
 }
