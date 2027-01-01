@@ -49,3 +49,21 @@ public sealed class MultiHandler : IRequestHandler<MultiRequest>, IRequestHandle
     public Task<bool> Handle(MultiRequestWithResponse request, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 }
+
+public sealed class AlternativeGuidRequestHandler : IRequestHandler<AlternativeGuidRequest, Guid>
+{
+    public Task<Guid> Handle(AlternativeGuidRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult(request.Response);
+}
+
+public sealed class DualGuidRequestHandler : IRequestHandler<DualResponseRequest, Guid>
+{
+    public Task<Guid> Handle(DualResponseRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult(request.Response);
+}
+
+public sealed class DualStringRequestHandler : IRequestHandler<DualResponseRequest, string>
+{
+    public Task<string> Handle(DualResponseRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult("dual-response");
+}

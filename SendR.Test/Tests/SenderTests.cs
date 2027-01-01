@@ -3,9 +3,10 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SendR.Core;
 using SendR.Core.Abstractions;
+using SendR.Core.Exceptions;
 using SendR.Test.Common.Fixtures;
 
-namespace SendR.Test.SenderTests;
+namespace SendR.Test.Tests;
 
 public sealed class SenderTests
 {
@@ -27,7 +28,7 @@ public sealed class SenderTests
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
-        var sender = new Sender(scope.ServiceProvider);
+        var sender = new Sender(scope.ServiceProvider, new Dispatcher());
         var request = new FakeRequest();
 
         await sender.Send(request, CancellationToken.None);
@@ -44,7 +45,7 @@ public sealed class SenderTests
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
-        var sender = new Sender(scope.ServiceProvider);
+        var sender = new Sender(scope.ServiceProvider, new Dispatcher());
         var request = new FakeRequest();
         using var cts = new CancellationTokenSource();
 
@@ -61,7 +62,7 @@ public sealed class SenderTests
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
-        var sender = new Sender(scope.ServiceProvider);
+        var sender = new Sender(scope.ServiceProvider, new Dispatcher());
         var expected = Guid.NewGuid();
         var request = new FakeRequestWithResponse(expected);
         using var cts = new CancellationTokenSource();
@@ -82,7 +83,7 @@ public sealed class SenderTests
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
-        var sender = new Sender(scope.ServiceProvider);
+        var sender = new Sender(scope.ServiceProvider, new Dispatcher());
         var request = new FakeStringRequest();
         using var cts = new CancellationTokenSource();
 
@@ -97,38 +98,64 @@ public sealed class SenderTests
     }
 
     [Fact]
-    public async Task Send_RequestWithoutResponse_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_RequestWithoutResponse_NullRequest_ThrowsArgumentNullException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
-        var sender = new Sender(provider);
+        var sender = new Sender(provider, new Dispatcher());
+        FakeRequest request = null!;
+
+        Func<Task> act = () => sender.Send(request);
+
+        await act.Should().ThrowAsync<ArgumentNullException>()
+            .WithParameterName("request");
+    }
+
+    [Fact]
+    public async Task Send_RequestWithResponse_NullRequest_ThrowsArgumentNullException()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var sender = new Sender(provider, new Dispatcher());
+        IRequest<Guid> request = null!;
+
+        Func<Task> act = () => sender.Send<Guid>(request);
+
+        await act.Should().ThrowAsync<ArgumentNullException>()
+            .WithParameterName("request");
+    }
+
+    [Fact]
+    public async Task Send_RequestWithoutResponse_NoHandler_ThrowsNoHandlerRegisteredException()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var sender = new Sender(provider, new Dispatcher());
 
         Func<Task> act = () => sender.Send(new FakeRequest());
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<NoHandlerRegisteredException>()
             .WithMessage($"*{nameof(FakeRequest)}*");
     }
 
     [Fact]
-    public async Task Send_RequestWithResponse_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_RequestWithResponse_NoHandler_ThrowsNoHandlerRegisteredException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
-        var sender = new Sender(provider);
+        var sender = new Sender(provider, new Dispatcher());
 
         Func<Task> act = () => sender.Send<Guid>(new FakeRequestWithResponse(Guid.NewGuid()));
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<NoHandlerRegisteredException>()
             .WithMessage($"*{nameof(FakeRequestWithResponse)}*");
     }
 
     [Fact]
-    public async Task Send_StringRequest_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_StringRequest_NoHandler_ThrowsNoHandlerRegisteredException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
-        var sender = new Sender(provider);
+        var sender = new Sender(provider, new Dispatcher());
 
         Func<Task> act = () => sender.Send<string>(new FakeStringRequest());
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should().ThrowAsync<NoHandlerRegisteredException>()
             .WithMessage($"*{nameof(FakeStringRequest)}*");
     }
 
