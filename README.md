@@ -84,7 +84,7 @@ User user = await sender.Send<User>(new GetUser(userId), cancellationToken);
 ```
 
 If no handler is registered for a request, `Send` throws an
-`InvalidOperationException` whose message includes the request type.
+`NoHandlerRegisteredException` whose message includes the request type.
 
 ## Project structure
 

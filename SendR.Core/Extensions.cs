@@ -21,6 +21,7 @@ public static class Extensions
                 .WithScopedLifetime()
         );
 
+        services.AddSingleton<Dispatcher>();
         services.AddScoped<Sender>();
 
         return services;
