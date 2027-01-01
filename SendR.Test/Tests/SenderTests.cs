@@ -98,7 +98,33 @@ public sealed class SenderTests
     }
 
     [Fact]
-    public async Task Send_RequestWithoutResponse_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_RequestWithoutResponse_NullRequest_ThrowsArgumentNullException()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var sender = new Sender(provider, new Dispatcher());
+        FakeRequest request = null!;
+
+        Func<Task> act = () => sender.Send(request);
+
+        await act.Should().ThrowAsync<ArgumentNullException>()
+            .WithParameterName("request");
+    }
+
+    [Fact]
+    public async Task Send_RequestWithResponse_NullRequest_ThrowsArgumentNullException()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var sender = new Sender(provider, new Dispatcher());
+        IRequest<Guid> request = null!;
+
+        Func<Task> act = () => sender.Send<Guid>(request);
+
+        await act.Should().ThrowAsync<ArgumentNullException>()
+            .WithParameterName("request");
+    }
+
+    [Fact]
+    public async Task Send_RequestWithoutResponse_NoHandler_ThrowsNoHandlerRegisteredException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider, new Dispatcher());
@@ -110,7 +136,7 @@ public sealed class SenderTests
     }
 
     [Fact]
-    public async Task Send_RequestWithResponse_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_RequestWithResponse_NoHandler_ThrowsNoHandlerRegisteredException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider, new Dispatcher());
@@ -122,7 +148,7 @@ public sealed class SenderTests
     }
 
     [Fact]
-    public async Task Send_StringRequest_NoHandler_ThrowsInvalidOperationException()
+    public async Task Send_StringRequest_NoHandler_ThrowsNoHandlerRegisteredException()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var sender = new Sender(provider, new Dispatcher());

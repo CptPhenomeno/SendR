@@ -139,7 +139,7 @@ public sealed class DispatcherTests
     }
 
     [Fact]
-    public async Task GetInvoker_NoHandlerRegistered_ThrowsInvalidOperationExceptionForRequestType()
+    public async Task GetInvoker_NoHandlerRegistered_ThrowsNoHandlerRegisteredExceptionForRequestType()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var dispatcher = new Dispatcher();
@@ -175,5 +175,42 @@ public sealed class DispatcherTests
         {
             invoker.Should().BeSameAs(invokers[0]);
         }
+    }
+
+    [Fact]
+    public async Task Invoker_RequestInstanceTypeDifferentFromCachedType_ThrowsInvalidRequestTypeException()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var dispatcher = new Dispatcher();
+        var invoker = dispatcher.GetInvoker<Guid>(typeof(FakeRequestWithResponse));
+        var request = new AlternativeGuidRequest(Guid.NewGuid());
+
+        Func<Task> act = async () =>
+        {
+            await invoker(scope.ServiceProvider, request, CancellationToken.None);
+        };
+
+        await act.Should().ThrowAsync<InvalidRequestTypeException>()
+            .WithMessage($"*{nameof(FakeRequestWithResponse)}*{nameof(AlternativeGuidRequest)}*")
+            .WithParameterName("request");
+    }
+
+    [Fact]
+    public async Task Invoker_NullRequest_ThrowsInvalidRequestTypeException()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var dispatcher = new Dispatcher();
+        var invoker = dispatcher.GetInvoker<Guid>(typeof(FakeRequestWithResponse));
+
+        Func<Task> act = async () =>
+        {
+            await invoker(scope.ServiceProvider, null!, CancellationToken.None);
+        };
+
+        await act.Should().ThrowAsync<InvalidRequestTypeException>()
+            .WithMessage($"*{nameof(FakeRequestWithResponse)}*null*")
+            .WithParameterName("request");
     }
 }

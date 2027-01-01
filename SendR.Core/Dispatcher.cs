@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using SendR.Core.Abstractions;
 using SendR.Core.Exceptions;
@@ -15,21 +16,23 @@ public sealed class Dispatcher
 {
     private readonly ConcurrentDictionary<(Type, Type), Lazy<Delegate>> _cache = [];
 
-    private readonly MethodInfo CreateRequestHandlerInvokerMethodInfo =
+    private static readonly MethodInfo CreateRequestHandlerInvokerMethodInfo =
         typeof(Dispatcher).GetMethod(
             nameof(CreateRequestHandlerInvoker),
             BindingFlags.NonPublic | BindingFlags.Static)!;
 
-    public RequestHandlerInvoker<TResponse> GetInvoker<TResponse>(Type requestType)
+    internal RequestHandlerInvoker<TResponse> GetInvoker<TResponse>(Type requestType)
     {
         var responseType = typeof(TResponse);
         var types = (requestType, responseType);
-        var invoker = _cache.GetOrAdd(types, _ => new Lazy<Delegate>(() =>
-        {
-            var invokerCreator = CreateRequestHandlerInvokerMethodInfo
-                .MakeGenericMethod(requestType, responseType);
-            return (Delegate)invokerCreator.Invoke(null, null)!;
-        }));
+        var invoker = _cache.GetOrAdd(
+            types,
+            static (key) => new Lazy<Delegate>(() =>
+            {
+                var invokerCreator = CreateRequestHandlerInvokerMethodInfo
+                    .MakeGenericMethod(key.Item1, key.Item2);
+                return (Delegate)invokerCreator.Invoke(null, null)!;
+            }));
 
         return (RequestHandlerInvoker<TResponse>)invoker.Value;
     }
@@ -38,9 +41,14 @@ public sealed class Dispatcher
     {
         return (serviceProvider, request, cancellationToken) =>
             {
+                if (request is not TRequest typedRequest)
+                {
+                    throw new InvalidRequestTypeException(typeof(TRequest), request);
+                }
+
                 var service = serviceProvider.GetService<IRequestHandler<TRequest, TResponse>>()
                     ?? throw new NoHandlerRegisteredException(typeof(TRequest));
-                return service.Handle((TRequest)request, cancellationToken);
+                return service.Handle(typedRequest, cancellationToken);
             };
     }
 }
