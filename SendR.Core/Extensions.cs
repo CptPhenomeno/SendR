@@ -11,19 +11,18 @@ public static class Extensions
     {
         services.Scan(scan =>
             scan.FromAssemblies(assemblies)
-                .AddClasses(c => c.AssignableTo(typeof(ICommandHandler<,>)))
+                .AddClasses(c => c.AssignableTo(typeof(IRequestHandler<,>)))
                 .UsingRegistrationStrategy(RegistrationStrategy.Skip)
                 .AsImplementedInterfaces()
                 .WithScopedLifetime()
-                .AddClasses(c => c.AssignableTo(typeof(ICommandHandler<>)))
-                .UsingRegistrationStrategy(RegistrationStrategy.Skip)
-                .AsImplementedInterfaces()
-                .WithScopedLifetime()
-                .AddClasses(c => c.AssignableTo(typeof(IQueryHandler<,>)))
+                .AddClasses(c => c.AssignableTo(typeof(IRequestHandler<>)))
                 .UsingRegistrationStrategy(RegistrationStrategy.Skip)
                 .AsImplementedInterfaces()
                 .WithScopedLifetime()
         );
+
+        services.AddScoped<Sender>();
+
         return services;
     }
 }

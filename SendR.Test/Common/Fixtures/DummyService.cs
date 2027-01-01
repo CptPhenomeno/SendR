@@ -4,4 +4,4 @@ namespace SendR.Test.Common.Fixtures;
 
 public sealed class DummyService;
 
-public sealed class MarkerOnlyCommand : ICommand;
+public sealed class MarkerOnlyRequest : IRequest;

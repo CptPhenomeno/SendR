@@ -2,36 +2,50 @@ using SendR.Core.Abstractions;
 
 namespace SendR.Test.Common.Fixtures;
 
-public sealed class FakeCommandHandler : ICommandHandler<FakeCommand>
+public sealed class FakeRequestHandler : IRequestHandler<FakeRequest>
 {
-    public FakeCommand? HandledCommand { get; private set; }
+    public FakeRequest? HandledRequest { get; private set; }
     public CancellationToken ReceivedToken { get; private set; }
 
-    public Task Handle(FakeCommand command, CancellationToken cancellationToken = default)
+    public Task Handle(FakeRequest request, CancellationToken cancellationToken = default)
     {
-        HandledCommand = command;
+        HandledRequest = request;
         ReceivedToken = cancellationToken;
         return Task.CompletedTask;
     }
 }
 
-public sealed class FakeCommandWithResponseHandler : ICommandHandler<FakeCommandWithResponse, Guid>
+public sealed class FakeRequestWithResponseHandler : IRequestHandler<FakeRequestWithResponse, Guid>
 {
-    public Task<Guid> Handle(FakeCommandWithResponse command, CancellationToken cancellationToken = default)
-        => Task.FromResult(command.Response);
+    public FakeRequestWithResponse? HandledRequest { get; private set; }
+    public CancellationToken ReceivedToken { get; private set; }
+
+    public Task<Guid> Handle(FakeRequestWithResponse request, CancellationToken cancellationToken = default)
+    {
+        HandledRequest = request;
+        ReceivedToken = cancellationToken;
+        return Task.FromResult(request.Response);
+    }
 }
 
-public sealed class FakeQueryHandler : IQueryHandler<FakeQuery, string>
+public sealed class FakeStringRequestHandler : IRequestHandler<FakeStringRequest, string>
 {
-    public Task<string> Handle(FakeQuery query, CancellationToken cancellationToken = default)
-        => Task.FromResult("query-result");
+    public FakeStringRequest? HandledRequest { get; private set; }
+    public CancellationToken ReceivedToken { get; private set; }
+
+    public Task<string> Handle(FakeStringRequest request, CancellationToken cancellationToken = default)
+    {
+        HandledRequest = request;
+        ReceivedToken = cancellationToken;
+        return Task.FromResult("request-result");
+    }
 }
 
-public sealed class MultiHandler : ICommandHandler<MultiCommand>, IQueryHandler<MultiQuery, bool>
+public sealed class MultiHandler : IRequestHandler<MultiRequest>, IRequestHandler<MultiRequestWithResponse, bool>
 {
-    public Task Handle(MultiCommand command, CancellationToken cancellationToken = default)
+    public Task Handle(MultiRequest request, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
-    public Task<bool> Handle(MultiQuery query, CancellationToken cancellationToken = default)
+    public Task<bool> Handle(MultiRequestWithResponse request, CancellationToken cancellationToken = default)
         => Task.FromResult(true);
 }

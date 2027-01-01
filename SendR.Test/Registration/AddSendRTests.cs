@@ -9,7 +9,7 @@ namespace SendR.Test.Registration;
 
 public sealed class AddSendRTests
 {
-    private static readonly Assembly[] TestAssemblies = [typeof(FakeCommand).Assembly];
+    private static readonly Assembly[] TestAssemblies = [typeof(FakeRequest).Assembly];
 
     private static ServiceCollection CreateServices()
     {
@@ -22,13 +22,16 @@ public sealed class AddSendRTests
         => services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 
     [Fact]
-    public void AddSendR_EmptyAssemblies_RegistersNothing()
+    public void AddSendR_EmptyAssemblies_RegistersOnlySender()
     {
         var services = new ServiceCollection();
 
         services.AddSendR([]);
 
-        services.Should().BeEmpty();
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(Sender) &&
+            d.ImplementationType == typeof(Sender) &&
+            d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
@@ -52,35 +55,46 @@ public sealed class AddSendRTests
     }
 
     [Fact]
-    public void AddSendR_RegistersCommandHandlerWithoutResponse()
+    public void AddSendR_RegistersSenderAsScoped()
     {
         var services = CreateServices();
 
         services.Should().ContainSingle(d =>
-            d.ServiceType == typeof(ICommandHandler<FakeCommand>) &&
-            d.ImplementationType == typeof(FakeCommandHandler) &&
+            d.ServiceType == typeof(Sender) &&
+            d.ImplementationType == typeof(Sender) &&
             d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
-    public void AddSendR_RegistersCommandHandlerWithResponse()
+    public void AddSendR_RegistersRequestHandlerWithoutResponse()
     {
         var services = CreateServices();
 
         services.Should().ContainSingle(d =>
-            d.ServiceType == typeof(ICommandHandler<FakeCommandWithResponse, Guid>) &&
-            d.ImplementationType == typeof(FakeCommandWithResponseHandler) &&
+            d.ServiceType == typeof(IRequestHandler<FakeRequest>) &&
+            d.ImplementationType == typeof(FakeRequestHandler) &&
             d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
-    public void AddSendR_RegistersQueryHandler()
+    public void AddSendR_RegistersRequestHandlerWithResponse()
     {
         var services = CreateServices();
 
         services.Should().ContainSingle(d =>
-            d.ServiceType == typeof(IQueryHandler<FakeQuery, string>) &&
-            d.ImplementationType == typeof(FakeQueryHandler) &&
+            d.ServiceType == typeof(IRequestHandler<FakeRequestWithResponse, Guid>) &&
+            d.ImplementationType == typeof(FakeRequestWithResponseHandler) &&
+            d.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    [Fact]
+    public void AddSendR_RegistersStringRequestHandler()
+    {
+        var services = CreateServices();
+
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(IRequestHandler<FakeStringRequest, string>) &&
+            d.ImplementationType == typeof(FakeStringRequestHandler) &&
             d.Lifetime == ServiceLifetime.Scoped);
     }
 
@@ -90,18 +104,18 @@ public sealed class AddSendRTests
         var services = CreateServices();
 
         services.Should().Contain(d =>
-            d.ServiceType == typeof(ICommandHandler<MultiCommand>) &&
+            d.ServiceType == typeof(IRequestHandler<MultiRequest>) &&
             d.ImplementationType == typeof(MultiHandler));
         services.Should().Contain(d =>
-            d.ServiceType == typeof(IQueryHandler<MultiQuery, bool>) &&
+            d.ServiceType == typeof(IRequestHandler<MultiRequestWithResponse, bool>) &&
             d.ImplementationType == typeof(MultiHandler));
 
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<ICommandHandler<MultiCommand>>()
+        scope.ServiceProvider.GetRequiredService<IRequestHandler<MultiRequest>>()
             .Should().BeOfType<MultiHandler>();
-        scope.ServiceProvider.GetRequiredService<IQueryHandler<MultiQuery, bool>>()
+        scope.ServiceProvider.GetRequiredService<IRequestHandler<MultiRequestWithResponse, bool>>()
             .Should().BeOfType<MultiHandler>();
     }
 
@@ -120,15 +134,15 @@ public sealed class AddSendRTests
         var services = CreateServices();
 
         services.Should().NotContain(d =>
-            d.ServiceType == typeof(FakeCommandHandler) ||
-            d.ServiceType == typeof(FakeCommandWithResponseHandler) ||
-            d.ServiceType == typeof(FakeQueryHandler) ||
+            d.ServiceType == typeof(FakeRequestHandler) ||
+            d.ServiceType == typeof(FakeRequestWithResponseHandler) ||
+            d.ServiceType == typeof(FakeStringRequestHandler) ||
             d.ServiceType == typeof(MultiHandler));
 
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetService<FakeCommandHandler>().Should().BeNull();
+        scope.ServiceProvider.GetService<FakeRequestHandler>().Should().BeNull();
     }
 
     [Fact]
@@ -138,15 +152,15 @@ public sealed class AddSendRTests
 
         services.Should().NotContain(d =>
             d.ServiceType == typeof(DummyService) ||
-            d.ServiceType == typeof(MarkerOnlyCommand) ||
-            d.ServiceType == typeof(ICommand));
+            d.ServiceType == typeof(MarkerOnlyRequest) ||
+            d.ServiceType == typeof(IRequest));
 
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetService<DummyService>().Should().BeNull();
-        scope.ServiceProvider.GetService<MarkerOnlyCommand>().Should().BeNull();
-        scope.ServiceProvider.GetService<ICommand>().Should().BeNull();
+        scope.ServiceProvider.GetService<MarkerOnlyRequest>().Should().BeNull();
+        scope.ServiceProvider.GetService<IRequest>().Should().BeNull();
     }
 
     [Fact]
@@ -159,8 +173,8 @@ public sealed class AddSendRTests
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetService<ICommandHandler<FakeCommand>>().Should().BeNull();
-        scope.ServiceProvider.GetService<IQueryHandler<FakeQuery, string>>().Should().BeNull();
+        scope.ServiceProvider.GetService<IRequestHandler<FakeRequest>>().Should().BeNull();
+        scope.ServiceProvider.GetService<IRequestHandler<FakeStringRequest, string>>().Should().BeNull();
     }
 
     [Fact]
@@ -171,9 +185,9 @@ public sealed class AddSendRTests
         using var scope1 = provider.CreateScope();
         using var scope2 = provider.CreateScope();
 
-        var first = scope1.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
-        var second = scope1.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
-        var other = scope2.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
+        var first = scope1.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
+        var second = scope1.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
+        var other = scope2.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
 
         first.Should().BeSameAs(second);
         first.Should().NotBeSameAs(other);
@@ -191,7 +205,7 @@ public sealed class AddSendRTests
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<DummyService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IQueryHandler<FakeQuery, string>>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeStringRequest, string>>().Should().NotBeNull();
     }
 
     [Fact]
@@ -199,56 +213,56 @@ public sealed class AddSendRTests
     {
         var services = new ServiceCollection();
 
-        services.AddSendR([typeof(FakeCommand).Assembly, typeof(FakeCommand).Assembly]);
+        services.AddSendR([typeof(FakeRequest).Assembly, typeof(FakeRequest).Assembly]);
 
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>()
-            .Should().BeOfType<FakeCommandHandler>();
+        scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>()
+            .Should().BeOfType<FakeRequestHandler>();
     }
 
     [Fact]
-    public async Task AddSendR_ResolvedCommandHandler_HandlesCommand()
+    public async Task AddSendR_ResolvedRequestHandler_HandlesRequest()
     {
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
         using var cts = new CancellationTokenSource();
-        var command = new FakeCommand();
+        var request = new FakeRequest();
 
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommand>>();
-        await handler.Handle(command, cts.Token);
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequest>>();
+        await handler.Handle(request, cts.Token);
 
-        var concrete = handler.Should().BeOfType<FakeCommandHandler>().Which;
-        concrete.HandledCommand.Should().BeSameAs(command);
+        var concrete = handler.Should().BeOfType<FakeRequestHandler>().Which;
+        concrete.HandledRequest.Should().BeSameAs(request);
         concrete.ReceivedToken.Should().Be(cts.Token);
     }
 
     [Fact]
-    public async Task AddSendR_ResolvedCommandWithResponseHandler_ReturnsResponse()
+    public async Task AddSendR_ResolvedRequestWithResponseHandler_ReturnsResponse()
     {
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
         var expected = Guid.NewGuid();
 
-        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<FakeCommandWithResponse, Guid>>();
-        var result = await handler.Handle(new FakeCommandWithResponse(expected), TestContext.Current.CancellationToken);
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeRequestWithResponse, Guid>>();
+        var result = await handler.Handle(new FakeRequestWithResponse(expected), TestContext.Current.CancellationToken);
 
         result.Should().Be(expected);
     }
 
     [Fact]
-    public async Task AddSendR_ResolvedQueryHandler_ReturnsResponse()
+    public async Task AddSendR_ResolvedStringRequestHandler_ReturnsResponse()
     {
         var services = CreateServices();
         using var provider = BuildProvider(services);
         using var scope = provider.CreateScope();
 
-        var handler = scope.ServiceProvider.GetRequiredService<IQueryHandler<FakeQuery, string>>();
-        var result = await handler.Handle(new FakeQuery(), TestContext.Current.CancellationToken);
+        var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<FakeStringRequest, string>>();
+        var result = await handler.Handle(new FakeStringRequest(), TestContext.Current.CancellationToken);
 
-        result.Should().Be("query-result");
+        result.Should().Be("request-result");
     }
 }
