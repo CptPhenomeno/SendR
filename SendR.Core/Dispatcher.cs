@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
 using SendR.Core.Abstractions;
 using SendR.Core.Exceptions;
 
@@ -37,8 +38,7 @@ public sealed class Dispatcher
     {
         return (serviceProvider, request, cancellationToken) =>
             {
-                var generic = typeof(IRequestHandler<,>).MakeGenericType(request.GetType(), typeof(TResponse));
-                var service = serviceProvider.GetService(generic) as IRequestHandler<TRequest, TResponse>
+                var service = serviceProvider.GetService<IRequestHandler<TRequest, TResponse>>()
                     ?? throw new NoHandlerRegisteredException(typeof(TRequest));
                 return service.Handle((TRequest)request, cancellationToken);
             };
