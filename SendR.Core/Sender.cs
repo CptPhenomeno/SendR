@@ -8,7 +8,10 @@ public sealed class Sender(IServiceProvider serviceProvider, Dispatcher dispatch
 {
     public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default) where TRequest : IRequest
     {
-        ArgumentNullException.ThrowIfNull(request);
+        if (request is null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
 
         var handler = serviceProvider.GetService<IRequestHandler<TRequest>>()
             ?? throw new NoHandlerRegisteredException(typeof(TRequest));
@@ -17,7 +20,10 @@ public sealed class Sender(IServiceProvider serviceProvider, Dispatcher dispatch
 
     public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        if (request is null)
+        {
+            throw new ArgumentNullException(nameof(request));
+        }
 
         var handler = dispatcher.GetInvoker<TResponse>(request.GetType());
         return handler(serviceProvider, request, cancellationToken)!;

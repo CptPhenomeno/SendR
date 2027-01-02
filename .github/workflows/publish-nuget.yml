@@ -1,0 +1,87 @@
+name: Publish to NuGet
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Resolve version and baseline from tags
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag '$GITHUB_REF_NAME'. Expected vX.Y.Z or vX.Y.Z-prerelease." >&2
+            exit 1
+          fi
+
+          baseline=""
+          if previous_tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null); then
+            baseline="${previous_tag#v}"
+          fi
+
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BASELINE_VERSION=$baseline" >> "$GITHUB_ENV"
+
+      - name: Restore
+        shell: bash
+        run: |
+          args=(SendR.slnx)
+
+          if [ -n "$BASELINE_VERSION" ]; then
+            args+=(-p:PackageValidationBaselineVersion="$BASELINE_VERSION")
+          fi
+
+          dotnet restore "${args[@]}"
+
+      - name: Test
+        run: dotnet test SendR.Test/SendR.Test.csproj -c Release --no-restore
+
+      - name: Pack
+        shell: bash
+        run: |
+          args=(
+            SendR.Core/SendR.Core.csproj
+            -c Release
+            --no-restore
+            -o artifacts
+            -p:Version="$VERSION"
+          )
+
+          if [ -n "$BASELINE_VERSION" ]; then
+            args+=(-p:PackageValidationBaselineVersion="$BASELINE_VERSION")
+          fi
+
+          dotnet pack "${args[@]}"
+
+      - name: NuGet login (OIDC -> temporary API key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        run: dotnet nuget push "artifacts/SendR.Core.${VERSION}.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source "https://api.nuget.org/v3/index.json"
